@@ -28,11 +28,11 @@ const ground=new T.Mesh(new T.PlaneGeometry(40,40),new T.MeshBasicMaterial({visi
 const grid=new T.GridHelper(16,16,0xffffff,0xffffff);grid.material.transparent=true;grid.material.opacity=.35;grid.position.set(-.5,0,-.5);world.add(grid);
 const blocks=new Map(),fruits=new Map();let mocos=[],tool='土';
 const key=(...a)=>a.join(),inside=(x,z)=>Math.abs(x)<20&&Math.abs(z)<20;
-function top(x,z){let h=0;for(const b of blocks.values())if(b.x==x&&b.z==z)h=Math.max(h,b.y+1);return h}
+function topY(x,z){let h=0;for(const b of blocks.values())if(b.x==x&&b.z==z)h=Math.max(h,b.y+1);return h}
 function addBlock(x,y,z,t){if(!inside(x,z)||y>30||blocks.has(key(x,y,z))||blocks.size>900)return;const m=new T.Mesh(box,TYPES[t]);m.position.set(x,y+.5,z);const b={x,y,z,t,m,fuse:2};m.userData.b=b;world.add(m);blocks.set(key(x,y,z),b)}
 function removeBlock(b){world.remove(b.m);blocks.delete(key(b.x,b.y,b.z))}
 function addFruit(x,z){if(!inside(x,z)||fruits.has(key(x,z))||fruits.size>50)return;const m=new T.Mesh(ball,mat(0xff8c1a));m.scale.setScalar(.6);world.add(m);fruits.set(key(x,z),{x,z,m})}
-function addMoco(x,z,hue=Math.random(),spd=1.2,gen=1,e=60){if(mocos.length>=60||!inside(x,z))return;const m=new T.Group(),body=new T.Mesh(ball,mat(new T.Color().setHSL(hue,.75,.6)));m.add(body);for(const s of[-.14,.14]){const k=new T.Mesh(eye,black);k.position.set(s,.1,.36);m.add(k)}world.add(m);const y=top(x,z);mocos.push({x,z,y,fx:x,fz:z,fy:y,t:1,hue,spd,gen,e,m})}
+function addMoco(x,z,hue=Math.random(),spd=1.2,gen=1,e=60){if(mocos.length>=60||!inside(x,z))return;const m=new T.Group(),body=new T.Mesh(ball,mat(new T.Color().setHSL(hue,.75,.6)));m.add(body);for(const s of[-.14,.14]){const k=new T.Mesh(eye,black);k.position.set(s,.1,.36);m.add(k)}world.add(m);const y=topY(x,z);mocos.push({x,z,y,fx:x,fz:z,fy:y,t:1,hue,spd,gen,e,m})}
 function save(){try{localStorage.setItem('mokoniwa',JSON.stringify({b:[...blocks.values()].map(b=>[b.x,b.y,b.z,b.t]),m:mocos.map(o=>[o.x,o.z,o.hue,o.spd,o.gen,o.e])}))}catch(e){}}
 function load(){let d;try{d=JSON.parse(localStorage.getItem('mokoniwa'))}catch(e){}
  if(d){d.b.forEach(a=>addBlock(...a));d.m.forEach(a=>addMoco(...a))}
@@ -42,20 +42,20 @@ function step(o){
  const k=key(o.x,o.z),f=fruits.get(k);if(f){world.remove(f.m);fruits.delete(k);o.e+=35}
  if(o.e>110){o.e/=2;addMoco(o.x,o.z,(o.hue+(Math.random()-.5)*.15+1)%1,Math.max(.5,Math.min(4,o.spd*(.85+Math.random()*.3))),o.gen+1,o.e)}
  const g=near(o),climb=blocks.get(key(o.x,o.y-1,o.z))?.t=='バネ'?6:1;
- const n=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>({x:o.x+a,z:o.z+b,r:Math.random()*1.5})).filter(p=>inside(p.x,p.z)&&top(p.x,p.z)-o.y<=climb);
+ const n=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>({x:o.x+a,z:o.z+b,r:Math.random()*1.5})).filter(p=>inside(p.x,p.z)&&topY(p.x,p.z)-o.y<=climb);
  n.forEach(p=>p.s=(g?Math.abs(g.x-p.x)+Math.abs(g.z-p.z):0)+p.r);n.sort((a,b)=>a.s-b.s);
- o.fx=o.x;o.fz=o.z;o.fy=o.y;if(n[0]){o.x=n[0].x;o.z=n[0].z}o.y=top(o.x,o.z);o.t=0;o.m.rotation.y=Math.atan2(o.x-o.fx,o.z-o.fz);
+ o.fx=o.x;o.fz=o.z;o.fy=o.y;if(n[0]){o.x=n[0].x;o.z=n[0].z}o.y=topY(o.x,o.z);o.t=0;o.m.rotation.y=Math.atan2(o.x-o.fx,o.z-o.fz);
 }
 let acc=0,saveT=0;
 function sim(dt){
  for(const o of[...mocos]){o.e-=dt*(.6+o.spd*o.spd*.5);if(o.e<=0){world.remove(o.m);mocos.splice(mocos.indexOf(o),1);continue}
   o.t+=dt*o.spd;if(o.t>=1)step(o);const t=Math.min(1,o.t);
   o.m.position.set(o.fx+(o.x-o.fx)*t,o.fy+(o.y-o.fy)*t+.4+Math.sin(t*Math.PI)*.5,o.fz+(o.z-o.fz)*t)}
- for(const b of[...blocks.values()])if(b.t=='爆弾'&&(b.fuse-=dt)<0){for(const c of[...blocks.values()])if(Math.hypot(c.x-b.x,c.y-b.y,c.z-b.z)<2.5)removeBlock(c);mocos.forEach(o=>{if(Math.hypot(o.x-b.x,o.z-b.z)<4){o.y+=6;o.t=0;o.fy=o.y-6;o.y=top(o.x,o.z)}});navigator.vibrate?.(150)}
+ for(const b of[...blocks.values()])if(b.t=='爆弾'&&(b.fuse-=dt)<0){for(const c of[...blocks.values()])if(Math.hypot(c.x-b.x,c.y-b.y,c.z-b.z)<2.5)removeBlock(c);mocos.forEach(o=>{if(Math.hypot(o.x-b.x,o.z-b.z)<4){o.y+=6;o.t=0;o.fy=o.y-6;o.y=topY(o.x,o.z)}});navigator.vibrate?.(150)}
  if((acc+=dt)>.15){for(const b of[...blocks.values()].sort((a,b)=>a.y-b.y)){
    if(b.t=='砂'&&b.y>0&&!blocks.has(key(b.x,b.y-1,b.z))){blocks.delete(key(b.x,b.y,b.z));b.y--;b.m.position.y--;blocks.set(key(b.x,b.y,b.z),b)}
    if(b.t=='草'&&Math.random()<.008&&!blocks.has(key(b.x,b.y+1,b.z)))addFruit(b.x,b.z)}acc=0}
- for(const f of fruits.values())f.m.position.set(f.x,top(f.x,f.z)+.25,f.z);
+ for(const f of fruits.values())f.m.position.set(f.x,topY(f.x,f.z)+.25,f.z);
  if((saveT+=dt)>4){save();saveT=0}
  $('stat').textContent=`モコ ${mocos.length}匹　最高世代 ${Math.max(0,...mocos.map(o=>o.gen))}　平均の速さ ${(mocos.reduce((a,o)=>a+o.spd,0)/(mocos.length||1)).toFixed(2)}`;
 }
