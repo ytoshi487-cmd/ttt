@@ -79,7 +79,7 @@ R.domElement.onpointermove=e=>{if(!drag||session)return;const dx=e.clientX-drag.
 R.domElement.onpointerup=e=>{if(!session&&drag&&drag.m<8){ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);act()}drag=null};
 ui.addEventListener('beforexrselect',e=>{if(e.target.closest('button,#tools'))e.preventDefault()});
 async function startAR(){
- try{session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','anchors'],domOverlay:{root:ui}})}catch(e){$('msg').textContent='ARを開始できませんでした。3D画面で遊べます。';return}
+ try{session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','anchors'],domOverlay:{root:ui}})}catch(e){$('msg').textContent='原因: '+e.name+' '+e.message;return}
  document.documentElement.classList.add('ar');R.xr.setReferenceSpaceType('local');await R.xr.setSession(session);
  placed=false;world.visible=false;$('msg').textContent='床か机をゆっくり映し、白い輪が出たらタップ';
  hit=await session.requestHitTestSource({space:await session.requestReferenceSpace('viewer')});
@@ -93,7 +93,8 @@ async function startAR(){
 }
 addEventListener('resize',()=>{if(session)return;cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
 load();$('msg').textContent='3Dお試し画面。タップで配置、ドラッグで回転';
-navigator.xr?.isSessionSupported('immersive-ar').then(ok=>{if(ok)btn('ARで遊ぶ',startAR).style.background='#ff5a36'}).catch(()=>{});
+let arOK=false;navigator.xr?.isSessionSupported('immersive-ar').then(ok=>arOK=ok).catch(()=>{});
+btn('ARで遊ぶ',()=>{if(!navigator.xr)$('msg').textContent='原因: このブラウザはWebXR非対応です';else if(!arOK)$('msg').textContent='原因: この端末かブラウザがAR非対応と判定されました';else startAR().catch(e=>$('msg').textContent='原因: '+e.name+' '+e.message)}).style.background='#ff5a36';
 let prev=0;
 R.setAnimationLoop((now,f)=>{const dt=Math.min(.05,(now-prev)/1000);prev=now;
  if(f&&!placed)reticle.userData.find?.(f);
